@@ -1,0 +1,53 @@
+import requests
+from bs4 import BeautifulSoup
+from telegram import Bot
+import time
+import os
+
+TELEGRAM_TOKEN = os.getenv("8308003277:AAFt7OTblsRxiuOFdFCldXgjI8cBraDoa_o")
+CHAT_ID = int(os.getenv("6821203142"))
+
+URL = "https://www.zara.com/pl/en/straight-leg-jeans-p08062310.html?v1=410585368"
+PRICE_THRESHOLD = 40.0  # PLN
+
+bot = Bot(token=TELEGRAM_TOKEN)
+
+def get_price():
+    try:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)"
+                          " Chrome/90.0.4430.85 Safari/537.36"
+        }
+        r = requests.get(URL, headers=headers, timeout=10)
+        r.raise_for_status()
+        soup = BeautifulSoup(r.text, "html.parser")
+
+        price_span = soup.find("span", class_="price-amount")
+        if price_span:
+            price_text = price_span.get_text().strip().replace(",", ".")
+            price_value = float(price_text)
+            return price_value
+        else:
+            return None
+    except Exception as e:
+        bot.send_message(chat_id=CHAT_ID, text=f"Помилка при парсингу ціни: {e}")
+        return None
+
+def main():
+    last_price = None
+    while True:
+        price = get_price()
+        if price:
+            msg = f"Поточна ціна товару: {price} PLN\n{URL}"
+            if last_price != price:
+                bot.send_message(chat_id=CHAT_ID, text=msg)
+                last_price = price
+            if price <= PRICE_THRESHOLD:
+                bot.send_message(chat_id=CHAT_ID, text=f"Ціна опустилася до {price} PLN! Час купувати!")
+        else:
+            bot.send_message(chat_id=CHAT_ID, text="Не вдалося отримати ціну.")
+
+        time.sleep(600)  # 10 хвилин
+
+if __name__ == "__main__":
+    main()
